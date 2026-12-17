@@ -1,9 +1,11 @@
 using System;
+using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Threading;
 using System.Windows.Forms;
 
 namespace CrosshairWidget
@@ -18,8 +20,11 @@ namespace CrosshairWidget
         private NumericUpDown _numSize, _numOpacity, _numX, _numY;
         private FlatSlider _sldSize, _sldOpacity, _sldX, _sldY;
         private CheckBox _chkVisible, _chkRight, _chkCapture, _chkSharp, _chkFullscreen;
+        private Button _btnUpdate;
+        private Label _lblVersion;
         private Bitmap _previewBitmap;
         private bool _syncing;
+        private bool _checkingUpdates;
 
         // ── 配色 ──────────────────────────────────────────────────────
         private static readonly Color Bg = Color.FromArgb(30, 30, 30);
@@ -38,7 +43,7 @@ namespace CrosshairWidget
             _cfg = cfg;
             _overlay = overlay;
 
-            Text = "准星插件 · 设置";
+            Text = AppInfo.DisplayName + " · 设置";
             ClientSize = new Size(920, 640);
             StartPosition = FormStartPosition.Manual;
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -226,6 +231,16 @@ namespace CrosshairWidget
                 }
             };
             Controls.Add(btnFolder);
+
+            _btnUpdate = MakeButton("检查更新…", 512, 566, 130, 32);
+            _btnUpdate.Click += delegate { CheckForUpdates(); };
+            Controls.Add(_btnUpdate);
+
+            _lblVersion = MakeLabel("v" + AppInfo.Version, 8.5f, FontStyle.Regular, FgDim);
+            _lblVersion.Location = new Point(648, 566);
+            _lblVersion.Size = new Size(86, 32);
+            _lblVersion.TextAlign = ContentAlignment.MiddleRight;
+            Controls.Add(_lblVersion);
 
             Button btnClose = MakeButton("关闭", 742, 566, 130, 32);
             btnClose.Click += delegate { Hide(); };
@@ -453,9 +468,157 @@ namespace CrosshairWidget
             Label l = MakeLabel("热键 Ctrl+Alt+X 已被其他程序占用，请用托盘菜单开关",
                 8f, FontStyle.Regular, Color.FromArgb(230, 160, 80));
             l.Name = "hotkeyWarn";
-            l.Location = new Point(372, 550);
-            l.Size = new Size(500, 18);
+            l.Location = new Point(500, 534);
+            l.Size = new Size(372, 22);
+            l.TextAlign = ContentAlignment.MiddleRight;
             Controls.Add(l);
+        }
+
+        // ── 手动检查更新 ──────────────────────────────────────────────
+
+        /// <summary>设置面板按钮和托盘菜单共用入口。联网只发生在用户明确点击之后。</summary>
+        public void CheckForUpdates()
+        {
+            if (_checkingUpdates || IsDisposed) return;
+            _checkingUpdates = true;
+            _btnUpdate.Enabled = false;
+            _btnUpdate.Text = "正在检查…";
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                ReleaseInfo info = null;
+                string error = null;
+                try
+                {
+                    info = UpdateChecker.FetchLatest();
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                }
+                RunOnUi(delegate { OnUpdateChecked(info, error); });
+            });
+        }
+
+        private void RunOnUi(Action action)
+        {
+            if (IsDisposed || !IsHandleCreated) return;
+            try
+            {
+                BeginInvoke((Action)delegate
+                {
+                    if (!IsDisposed) action();
+                });
+            }
+            catch
+            {
+            }
+        }
+
+        private void ResetUpdateButton()
+        {
+            _checkingUpdates = false;
+            _btnUpdate.Enabled = true;
+            _btnUpdate.Text = "检查更新…";
+        }
+
+        private void OnUpdateChecked(ReleaseInfo info, string error)
+        {
+            if (error != null)
+            {
+                ResetUpdateButton();
+                MessageBox.Show(this, error, "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            if (info == null)
+            {
+                ResetUpdateButton();
+                MessageBox.Show(this,
+                    "还没有发布可下载的新版本。\r\n当前版本：" + AppInfo.Version,
+                    "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            if (!UpdateChecker.IsNewer(info.Version, AppInfo.Version))
+            {
+                ResetUpdateButton();
+                MessageBox.Show(this,
+                    "当前已是最新版本（" + AppInfo.Version + "）。",
+                    "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            DialogResult answer = MessageBox.Show(this,
+                "发现新版本 " + info.Version + "（当前 " + AppInfo.Version + "）。\r\n\r\n" +
+                "是否现在下载并安装？\r\n" +
+                "安装程序会请求管理员权限，然后自动关闭、替换并重新启动 CrosshairWidget。\r\n" +
+                "你的准星参数和自定义图片会保留。",
+                "发现新版本", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+            if (answer != DialogResult.Yes)
+            {
+                ResetUpdateButton();
+                return;
+            }
+            StartUpdateDownload(info);
+        }
+
+        private void StartUpdateDownload(ReleaseInfo info)
+        {
+            _btnUpdate.Enabled = false;
+            _btnUpdate.Text = "正在下载 0%";
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                string path = null;
+                string error = null;
+                try
+                {
+                    path = UpdateChecker.DownloadInstaller(info, delegate(int percent)
+                    {
+                        RunOnUi(delegate
+                        {
+                            _btnUpdate.Text = percent >= 100 ? "下载完成" : "正在下载 " + percent + "%";
+                        });
+                    });
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                }
+                RunOnUi(delegate { OnUpdateDownloaded(path, error); });
+            });
+        }
+
+        private void OnUpdateDownloaded(string path, string error)
+        {
+            if (error != null || string.IsNullOrEmpty(path))
+            {
+                ResetUpdateButton();
+                MessageBox.Show(this, error ?? "下载安装程序失败，请稍后重试。",
+                    "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            try
+            {
+                ProcessStartInfo psi = new ProcessStartInfo(path, "/quiet /restart");
+                psi.UseShellExecute = true;
+                Process.Start(psi);
+                _btnUpdate.Text = "正在安装…";
+                // 保持按钮禁用；安装程序会发送退出信号，本实例保存配置后自行退出。
+            }
+            catch (Win32Exception ex)
+            {
+                ResetUpdateButton();
+                string message = ex.NativeErrorCode == 1223
+                    ? "已取消管理员授权，未开始安装。\r\nCrosshairWidget 仍在运行，你可以稍后重试。"
+                    : "无法启动安装程序：\r\n" + ex.Message;
+                MessageBox.Show(this, message, "检查更新", MessageBoxButtons.OK,
+                    ex.NativeErrorCode == 1223 ? MessageBoxIcon.Information : MessageBoxIcon.Warning);
+            }
+            catch (Exception ex)
+            {
+                ResetUpdateButton();
+                MessageBox.Show(this, "无法启动安装程序：\r\n" + ex.Message,
+                    "检查更新", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         public void RefreshPreview()

@@ -9,15 +9,49 @@ namespace CrosshairWidget
     internal static class Program
     {
         [STAThread]
-        private static void Main()
+        private static void Main(string[] args)
         {
+            bool showSettingsOnStart = true;
+            bool showRequested = false;
+            for (int i = 0; args != null && i < args.Length; i++)
+            {
+                string arg = (args[i] ?? "").Trim().ToLowerInvariant();
+                if (arg == "--exit" || arg == "/exit")
+                {
+                    // 安装/卸载程序用它让正在运行的实例先保存配置再退出。
+                    for (int attempt = 0; attempt < 10; attempt++)
+                    {
+                        if (AppControl.SignalExit()) return;
+                        Thread.Sleep(50);
+                    }
+                    return;
+                }
+                if (arg == "--show" || arg == "/show")
+                {
+                    showRequested = true;
+                }
+                else if (arg == "--tray" || arg == "/tray")
+                {
+                    showSettingsOnStart = false;
+                }
+            }
+
+            if (showRequested && AppControl.SignalShow()) return;
+            if (showRequested) showSettingsOnStart = true;
+
             bool createdNew;
             using (Mutex mutex = new Mutex(true, "CrosshairWidget.SingleInstance", out createdNew))
             {
                 if (!createdNew)
                 {
-                    MessageBox.Show("准星插件已经在运行了，请看右下角系统托盘。", "准星插件",
-                        MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    // 再次双击桌面/开始菜单图标时，不弹“已经在运行”，而是打开现有实例的设置面板。
+                    for (int attempt = 0; attempt < 25; attempt++)
+                    {
+                        if (AppControl.SignalShow()) return;
+                        Thread.Sleep(100);
+                    }
+                    MessageBox.Show("CrosshairWidget 已经在运行，请查看右下角系统托盘中的准星图标。",
+                        AppInfo.ProductName, MessageBoxButtons.OK, MessageBoxIcon.Information);
                     return;
                 }
 
@@ -33,7 +67,7 @@ namespace CrosshairWidget
                 Application.EnableVisualStyles();
                 Application.SetCompatibleTextRenderingDefault(false);
 
-                Application.Run(new TrayContext());
+                Application.Run(new TrayContext(showSettingsOnStart));
             }
         }
     }
@@ -45,8 +79,11 @@ namespace CrosshairWidget
         private readonly OverlayForm _overlay;
         private readonly SettingsForm _settings;
         private readonly NotifyIcon _tray;
+        private readonly Control _dispatcher;
+        private readonly AppControlListener _listener;
+        private bool _exiting;
 
-        public TrayContext()
+        public TrayContext(bool showSettingsOnStart)
         {
             _cfg = CrosshairSettings.Load();
 
@@ -62,10 +99,39 @@ namespace CrosshairWidget
 
             _tray = new NotifyIcon();
             _tray.Icon = BuildTrayIcon();
-            _tray.Text = "准星插件";
+            _tray.Text = AppInfo.DisplayName;
             _tray.Visible = true;
             _tray.ContextMenuStrip = BuildMenu();
             _tray.DoubleClick += delegate { ShowSettings(); };
+
+            // 隐藏的调度控件只用于把控制线程的信号安全地切回 WinForms 界面线程。
+            _dispatcher = new Control();
+            _dispatcher.CreateControl();
+            _listener = new AppControlListener();
+            _listener.Start(
+                delegate { Dispatch(ShowSettings); },
+                delegate { Dispatch(ExitApp); });
+
+            if (showSettingsOnStart)
+                Dispatch(ShowSettings);
+        }
+
+        private void Dispatch(Action action)
+        {
+            if (_exiting || action == null) return;
+            try
+            {
+                if (_dispatcher != null && _dispatcher.IsHandleCreated && !_dispatcher.IsDisposed)
+                {
+                    _dispatcher.BeginInvoke((Action)delegate
+                    {
+                        if (!_exiting) action();
+                    });
+                }
+            }
+            catch
+            {
+            }
         }
 
         private ContextMenuStrip BuildMenu()
@@ -79,6 +145,13 @@ namespace CrosshairWidget
 
             ToolStripMenuItem miSettings = new ToolStripMenuItem("打开设置…");
             miSettings.Click += delegate { ShowSettings(); };
+
+            ToolStripMenuItem miUpdate = new ToolStripMenuItem("检查更新…");
+            miUpdate.Click += delegate
+            {
+                ShowSettings();
+                _settings.CheckForUpdates();
+            };
 
             ToolStripMenuItem mv = new ToolStripMenuItem("显示准星");
             mv.Click += delegate
@@ -100,6 +173,7 @@ namespace CrosshairWidget
             miExit.Click += delegate { ExitApp(); };
 
             menu.Items.Add(miSettings);
+            menu.Items.Add(miUpdate);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(mv);
             menu.Items.Add(mc);
@@ -127,11 +201,15 @@ namespace CrosshairWidget
 
         private void ExitApp()
         {
+            if (_exiting) return;
+            _exiting = true;
             _cfg.Save();
             _tray.Visible = false;
             _tray.Dispose();
             _settings.Dispose();
             _overlay.Dispose();
+            try { _listener.Dispose(); } catch { }
+            try { _dispatcher.Dispose(); } catch { }
             ExitThread();
         }
 
