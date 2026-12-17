@@ -1,0 +1,12 @@
+# Build output
+dist/
+_build/
+
+# IDE / user files
+.vs/
+*.user
+*.suo
+*.userprefs
+
+# Local diagnostics
+*.log
