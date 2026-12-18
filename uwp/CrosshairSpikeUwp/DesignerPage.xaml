@@ -1,0 +1,286 @@
+<Page
+    x:Class="CrosshairSpikeUwp.DesignerPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="using:CrosshairSpikeUwp"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    RequestedTheme="Dark"
+    Background="Transparent">
+
+    <Grid x:Name="Root" Background="Transparent" SizeChanged="OnRootSizeChanged">
+
+        <!-- 前台模式：Game Bar 打开时显示设计器/设置界面 -->
+        <Grid x:Name="DesignerPanel" Background="#FF191919" Padding="16">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <!-- 标题与页签 -->
+            <Grid Grid.Row="0">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="CrosshairWidget" FontSize="21" FontWeight="SemiBold" Foreground="#FFF2F2F2" />
+                    <TextBlock Text="屏幕准星" FontSize="12" Foreground="#FF969696" Margin="8,0,0,3" VerticalAlignment="Bottom" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Spacing="6">
+                    <Button x:Name="DesignerTabButton" Content="准星设计器" Click="OnDesignerTabClick"
+                            Width="104" Height="32" Padding="0" />
+                    <Button x:Name="SettingsTabButton" Content="设置与图片" Click="OnSettingsTabClick"
+                            Width="104" Height="32" Padding="0" />
+                </StackPanel>
+            </Grid>
+
+            <!-- 左预览 + 右参数页 -->
+            <Grid Grid.Row="1" Margin="0,12,0,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="294" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+
+                <Grid Grid.Column="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <Border Grid.Row="0" Background="#FF0D0D0D" BorderBrush="#FF343434" BorderThickness="1" CornerRadius="4">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <Viewbox x:Name="PreviewViewbox" Grid.Row="0" Stretch="Uniform"
+                                     Margin="12,12,12,4" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+                                <Canvas x:Name="PreviewCanvas" Width="100" Height="100" />
+                            </Viewbox>
+                            <TextBlock x:Name="PreviewInfo" Grid.Row="1" HorizontalAlignment="Center"
+                                       Margin="6,0,6,10" FontSize="12" Foreground="#FF969696"
+                                       FontFamily="Consolas" TextAlignment="Center" />
+                        </Grid>
+                    </Border>
+
+                    <StackPanel Grid.Row="1" Margin="2,10,2,0" Spacing="5">
+                        <TextBlock x:Name="SourceInfoText" FontSize="12" Foreground="#FFDADADA" TextWrapping="Wrap" />
+                        <TextBlock FontSize="11" Foreground="#FF8E8E8E" TextWrapping="Wrap"
+                                   Text="提示：钉住后只显示准星；点击穿透由 Game Bar 开关控制。Ctrl+Alt+X 开关准星。" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Grid.Column="1" Margin="16,0,0,0">
+
+                    <!-- 设置与图片 -->
+                    <ScrollViewer x:Name="SettingsScroll" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="3" Margin="0,0,6,0">
+                            <TextBlock Text="图片来源" FontSize="14" FontWeight="SemiBold" Foreground="#FFF2F2F2" />
+                            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,2">
+                                <Button x:Name="PickImageButton" Content="选择图片…" Click="OnPickImageClick" Height="32" />
+                                <Button x:Name="UseDesignerButton" Content="使用设计器准星" Click="OnUseDesignerClick" Height="32" />
+                            </StackPanel>
+                            <TextBlock FontSize="11" Foreground="#FF8E8E8E" TextWrapping="Wrap"
+                                       Text="支持 PNG / JPG / BMP / GIF；图片会复制到本应用数据目录，最大 8192 × 8192 像素。" />
+
+                            <ToggleSwitch x:Name="PixelSharpToggle" Header="像素风锐利缩放（只对图片生效）"
+                                          OnContent="开" OffContent="关" Toggled="OnSettingsToggled" Margin="0,4,0,0" />
+                            <ToggleSwitch x:Name="FullscreenOnlyToggle" Header="仅当窗口铺满屏幕时显示（实验）"
+                                          OnContent="开" OffContent="关" Toggled="OnSettingsToggled" Margin="0,0,0,0" />
+
+                            <TextBlock Text="显示参数" FontSize="14" FontWeight="SemiBold" Foreground="#FFF2F2F2" Margin="0,6,0,0" />
+
+                            <Grid>
+                                <TextBlock Text="图片尺寸（仅导入图片时生效）" FontSize="12" Foreground="#FF9A9A9A" />
+                                <TextBlock x:Name="ImageSizeValue" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" />
+                            </Grid>
+                            <Slider x:Name="ImageSizeSlider" Minimum="8" Maximum="512" Value="64" StepFrequency="1" SmallChange="1" ValueChanged="OnSettingsSliderChanged" />
+
+                            <Grid>
+                                <TextBlock Text="整体透明度" FontSize="12" Foreground="#FF9A9A9A" />
+                                <TextBlock x:Name="OverallOpacityValue" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" />
+                            </Grid>
+                            <Slider x:Name="OverallOpacitySlider" Minimum="0" Maximum="100" Value="100" StepFrequency="1" SmallChange="1" ValueChanged="OnSettingsSliderChanged" />
+
+                            <Grid>
+                                <TextBlock Text="水平偏移 X（像素）" FontSize="12" Foreground="#FF9A9A9A" />
+                                <TextBlock x:Name="OffsetXValue" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" />
+                            </Grid>
+                            <Slider x:Name="OffsetXSlider" Minimum="-300" Maximum="300" Value="0" StepFrequency="1" SmallChange="1" ValueChanged="OnSettingsSliderChanged" />
+
+                            <Grid>
+                                <TextBlock Text="垂直偏移 Y（像素）" FontSize="12" Foreground="#FF9A9A9A" />
+                                <TextBlock x:Name="OffsetYValue" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" />
+                            </Grid>
+                            <Slider x:Name="OffsetYSlider" Minimum="-260" Maximum="260" Value="0" StepFrequency="1" SmallChange="1" ValueChanged="OnSettingsSliderChanged" />
+
+                            <Button x:Name="CenterButton" Content="一键居中" Click="OnCenterClick" HorizontalAlignment="Left" Margin="0,6,0,0" Height="32" />
+
+                            <TextBlock Margin="0,10,0,0" FontSize="11" Foreground="#FF8E8E8E" TextWrapping="Wrap"
+                                       Text="此 UWP 版由 Game Bar 承载。钉住（pinned）后收起界面，只显示准星；Ctrl+Alt+X 可随时开关准星。桌面版的托盘图标、按住右键隐藏、截图/录屏中隐藏尚未迁移到纯 UWP 版。偏移以小组件窗口为范围（X ±300、Y ±260）。“仅全屏时显示”依赖 Game Bar 的前台检测，属于实验功能。" />
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- 准星设计器 -->
+                    <ScrollViewer x:Name="DesignerScroll" Visibility="Visible" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="2" Margin="0,0,6,0">
+
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <ComboBox x:Name="PresetBox" Grid.Column="0" HorizontalAlignment="Stretch" SelectionChanged="OnPresetChanged" />
+                                <Button x:Name="ResetPresetButton" Grid.Column="1" Content="恢复此预设" Margin="8,0,0,0" Click="OnResetPresetClick" />
+                            </Grid>
+
+                            <Grid Margin="0,4,0,2">
+                                <TextBlock Text="主体颜色" FontSize="12" Foreground="#FF9A9A9A" VerticalAlignment="Center" />
+                                <Button x:Name="MainColorButton" HorizontalAlignment="Right" Width="94" Height="30" Padding="0"
+                                        FontFamily="Consolas" FontSize="12" Tag="0" Click="OnColorButtonClick">
+                                    <Button.Flyout>
+                                        <Flyout x:Name="ColorFlyout" Placement="Bottom">
+                                            <StackPanel Width="252" Spacing="6">
+                                                <TextBlock x:Name="ColorEditorTitle" Text="主体颜色" FontWeight="SemiBold" FontSize="14" />
+                                                <Grid x:Name="SwatchGrid" Width="252" Height="72" />
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="20" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="36" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="R" FontSize="12" Foreground="#FF9A9A9A" VerticalAlignment="Center" />
+                                                    <Slider x:Name="RedSlider" Grid.Column="1" Minimum="0" Maximum="255" StepFrequency="1" ValueChanged="OnColorSliderChanged" />
+                                                    <TextBlock x:Name="RedValue" Grid.Column="2" FontFamily="Consolas" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="20" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="36" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="G" FontSize="12" Foreground="#FF9A9A9A" VerticalAlignment="Center" />
+                                                    <Slider x:Name="GreenSlider" Grid.Column="1" Minimum="0" Maximum="255" StepFrequency="1" ValueChanged="OnColorSliderChanged" />
+                                                    <TextBlock x:Name="GreenValue" Grid.Column="2" FontFamily="Consolas" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="20" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="36" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="B" FontSize="12" Foreground="#FF9A9A9A" VerticalAlignment="Center" />
+                                                    <Slider x:Name="BlueSlider" Grid.Column="1" Minimum="0" Maximum="255" StepFrequency="1" ValueChanged="OnColorSliderChanged" />
+                                                    <TextBlock x:Name="BlueValue" Grid.Column="2" FontFamily="Consolas" FontSize="12" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                                </Grid>
+                                                <Border x:Name="ColorPreview" Height="26" CornerRadius="3" BorderBrush="#55FFFFFF" BorderThickness="1" />
+                                                <Grid>
+                                                    <TextBlock x:Name="ColorHexText" FontFamily="Consolas" FontSize="12" VerticalAlignment="Center" />
+                                                    <Button Content="完成" HorizontalAlignment="Right" Click="OnColorDoneClick" Padding="12,3" />
+                                                </Grid>
+                                            </StackPanel>
+                                        </Flyout>
+                                    </Button.Flyout>
+                                </Button>
+                            </Grid>
+
+                            <Grid>
+                                <TextBlock Text="长度（像素）" FontSize="12" Foreground="#FF9A9A9A" />
+                                <TextBlock x:Name="LengthValue" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" />
+                            </Grid>
+                            <Slider x:Name="LengthSlider" Minimum="0" Maximum="40" Value="8" StepFrequency="1" SmallChange="1" ValueChanged="OnDesignerSliderChanged" />
+
+                            <Grid>
+                                <TextBlock Text="厚度（像素）" FontSize="12" Foreground="#FF9A9A9A" />
+                                <TextBlock x:Name="ThicknessValue" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" />
+                            </Grid>
+                            <Slider x:Name="ThicknessSlider" Minimum="1" Maximum="10" Value="2" StepFrequency="1" SmallChange="1" ValueChanged="OnDesignerSliderChanged" />
+
+                            <Grid>
+                                <TextBlock Text="间距（像素）" FontSize="12" Foreground="#FF9A9A9A" />
+                                <TextBlock x:Name="GapValue" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" />
+                            </Grid>
+                            <Slider x:Name="GapSlider" Minimum="0" Maximum="20" Value="3" StepFrequency="1" SmallChange="1" ValueChanged="OnDesignerSliderChanged" />
+
+                            <Grid>
+                                <TextBlock Text="旋转（度）" FontSize="12" Foreground="#FF9A9A9A" />
+                                <TextBlock x:Name="AngleValue" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" />
+                            </Grid>
+                            <Slider x:Name="AngleSlider" Minimum="0" Maximum="359" Value="0" StepFrequency="1" SmallChange="1" ValueChanged="OnDesignerSliderChanged" />
+
+                            <Grid>
+                                <TextBlock Text="臂数" FontSize="12" Foreground="#FF9A9A9A" />
+                                <TextBlock x:Name="ArmsValue" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" />
+                            </Grid>
+                            <Slider x:Name="ArmsSlider" Minimum="2" Maximum="8" Value="4" StepFrequency="1" SmallChange="1" ValueChanged="OnDesignerSliderChanged" />
+
+                            <Grid>
+                                <TextBlock Text="臂不透明度" FontSize="12" Foreground="#FF9A9A9A" />
+                                <TextBlock x:Name="ArmOpacityValue" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" />
+                            </Grid>
+                            <Slider x:Name="ArmOpacitySlider" Minimum="0" Maximum="100" Value="100" StepFrequency="1" SmallChange="1" ValueChanged="OnDesignerSliderChanged" />
+
+                            <Grid>
+                                <TextBlock Text="点不透明度" FontSize="12" Foreground="#FF9A9A9A" />
+                                <TextBlock x:Name="DotOpacityValue" HorizontalAlignment="Right" FontFamily="Consolas" FontSize="12" />
+                            </Grid>
+                            <Slider x:Name="DotOpacitySlider" Minimum="0" Maximum="100" Value="100" StepFrequency="1" SmallChange="1" ValueChanged="OnDesignerSliderChanged" />
+
+                            <CheckBox x:Name="TShapeCheckBox" Content="T 形（隐藏上臂，仅 4 臂有效）" Checked="OnDesignerOptionChanged" Unchecked="OnDesignerOptionChanged" Margin="0,4,0,0" />
+
+                            <CheckBox x:Name="OutlineCheckBox" Content="外描边" IsChecked="True" Checked="OnDesignerOptionChanged" Unchecked="OnDesignerOptionChanged" Margin="0,4,0,0" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="粗细" FontSize="12" Foreground="#FF9A9A9A" VerticalAlignment="Center" Margin="26,0,8,0" />
+                                <Slider x:Name="OutlineThicknessSlider" Grid.Column="1" Minimum="0" Maximum="6" Value="1" StepFrequency="1" SmallChange="1" ValueChanged="OnDesignerSliderChanged" />
+                                <Button x:Name="OutlineColorButton" Grid.Column="2" Width="86" Height="28" Padding="0" FontFamily="Consolas" FontSize="11" Tag="1" Click="OnColorButtonClick" Margin="8,0,0,0" />
+                            </Grid>
+
+                            <CheckBox x:Name="InnerCheckBox" Content="次描边" Checked="OnDesignerOptionChanged" Unchecked="OnDesignerOptionChanged" Margin="0,2,0,0" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="粗细" FontSize="12" Foreground="#FF9A9A9A" VerticalAlignment="Center" Margin="26,0,8,0" />
+                                <Slider x:Name="InnerThicknessSlider" Grid.Column="1" Minimum="0" Maximum="6" Value="1" StepFrequency="1" SmallChange="1" ValueChanged="OnDesignerSliderChanged" />
+                                <Button x:Name="InnerColorButton" Grid.Column="2" Width="86" Height="28" Padding="0" FontFamily="Consolas" FontSize="11" Tag="2" Click="OnColorButtonClick" Margin="8,0,0,0" />
+                            </Grid>
+
+                            <CheckBox x:Name="DotCheckBox" Content="中心点" Checked="OnDesignerOptionChanged" Unchecked="OnDesignerOptionChanged" Margin="0,4,0,0" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Grid.Column="0" Text="直径" FontSize="12" Foreground="#FF9A9A9A" VerticalAlignment="Center" Margin="26,0,8,0" />
+                                <Slider x:Name="DotSizeSlider" Grid.Column="1" Minimum="1" Maximum="30" Value="2" StepFrequency="1" SmallChange="1" ValueChanged="OnDesignerSliderChanged" />
+                                <ComboBox x:Name="ShapeBox" Grid.Column="2" Width="82" Margin="8,0,0,0" SelectionChanged="OnShapeChanged" />
+                            </Grid>
+                            <Grid>
+                                <TextBlock Text="点颜色" FontSize="12" Foreground="#FF9A9A9A" VerticalAlignment="Center" Margin="26,0,0,0" />
+                                <Button x:Name="DotColorButton" HorizontalAlignment="Right" Width="86" Height="28" Padding="0" FontFamily="Consolas" FontSize="11" Tag="3" Click="OnColorButtonClick" />
+                            </Grid>
+
+                            <TextBlock Margin="0,8,0,0" FontSize="11" Foreground="#FF8E8E8E" TextWrapping="Wrap"
+                                       Text="参数即像素：长度 15 就是 15 像素，不受设置页“图片尺寸”影响。中心点是锚点，间距从中心点边缘算起；描边只向外扩。点颜色默认跟随主体色，单独修改后独立。" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+
+            <TextBlock x:Name="FooterText" Grid.Row="2" FontSize="12" Foreground="#FF8E8E8E" TextWrapping="Wrap"
+                       Text="修改会自动保存。钉住后自动收起设计器，只显示准星。" />
+        </Grid>
+
+        <!-- 钉住模式：整个页面变成透明，只绘制准星 -->
+        <Grid x:Name="PinnedRoot" Visibility="Collapsed" Background="Transparent" IsHitTestVisible="False">
+            <Canvas x:Name="PinnedCanvas" HorizontalAlignment="Left" VerticalAlignment="Top" />
+        </Grid>
+    </Grid>
+</Page>

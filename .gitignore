@@ -10,3 +10,10 @@ _build/
 
 # Local diagnostics
 *.log
+
+# UWP / Visual Studio build output
+uwp/**/bin/
+uwp/**/obj/
+uwp/**/AppPackages/
+uwp/**/unpacked*/
+uwp/**/.vs/

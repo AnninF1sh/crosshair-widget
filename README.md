@@ -1,5 +1,7 @@
 # CrosshairWidget · 屏幕准星工具
 
+> **Xbox Game Bar 小组件版本（UWP）：** 本分支还包含纯 UWP 的 Game Bar 准星版本，源码、构建说明和本机一键安装包见 [uwp/README.md](uwp/README.md)。
+
 CrosshairWidget 是一个轻量的 Windows 屏幕准星工具：常驻系统托盘，在屏幕中央显示透明、置顶的准星。它内置参数化准星设计器，也支持导入自己的图片。项目提供正式 Windows 安装程序，安装到 `C:\Program Files\CrosshairWidget`，带桌面/开始菜单快捷方式、Windows 应用列表登记、卸载程序和设置面板内的一键更新。
 
 ## 功能
